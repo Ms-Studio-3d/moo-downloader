@@ -447,7 +447,7 @@ followAppVersion();
 // "are you there": on the known port, else on the program's own port (the
 // known one may be kept by another program or by Windows); a busy computer
 // may take a moment, so it is asked twice before the program is "not running"
-async function appAlive() {
+async function appAlive(startApp = false) {
   const { port } = await getOpts();
   const ask = async (p, ms) => {
     try {
@@ -458,7 +458,7 @@ async function appAlive() {
     }
   };
   try {
-    const h = await viaHelper("/ping", { headers: { "X-SwiftGet": "1" } }, 3000);
+    const h = await viaHelper("/ping", { headers: { "X-SwiftGet": "1" }, startApp }, 3000);
     if (h && h.ok) {
       followAppVersion();
       return true;
@@ -910,7 +910,7 @@ async function decide(item) {
   // a form with a file in it can't be sent again
   const form = formFor(item.url);
   if (form === null) return no("form");
-  if (!(await appAlive())) return no("not-running"); // app not running: let the browser handle it
+  if (!(await appAlive(true))) return no("not-running"); // start the app for this download if needed
   const cfg = await getConfig();
   if (!wanted(cfg, url, baseName(item.filename), item.mime, currentKeys())) return no("rules");
   if (await appSaysBrowser([item.url, url])) return no(""); // the user chose the browser for it
@@ -1049,7 +1049,7 @@ async function takeLink(url, referrer, store) {
   if (!/^https?:/i.test(url || "")) throw new Error("not a web address");
   const opts = await getOpts();
   if (!opts.enabled || !opts.intercept) throw new Error("sending is off");
-  if (!(await appAlive())) throw new Error("Moo Downloader is not running");
+  if (!(await appAlive(true))) throw new Error("Moo Downloader is not running");
   if (await appSaysBrowser([url])) throw new Error("the browser keeps it");
   // the same link clicked twice in a row: once is enough
   if (!(await sentRecently(url))) await sendToApp({ url, referrer, store });
