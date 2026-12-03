@@ -40,6 +40,8 @@ pub(crate) fn part_name(title: &str, ext: &str, key: &str) -> String {
         "ogg"
     } else if key.starts_with("audio|") {
         "m4a"
+    } else if ext.eq_ignore_ascii_case("webm") {
+        "webm"
     } else {
         "mp4"
     };
@@ -323,7 +325,7 @@ mod tests {
 
     #[test]
     fn names_of_parts() {
-        assert!(part_name("My: video", "webm", "1080p|WEBM").ends_with(".mp4"));
+        assert!(part_name("My: video", "webm", "1080p|WEBM").ends_with(".webm"));
         assert_eq!(part_name("Song", "m4a", "audio|M4A"), "Song.m4a");
         assert_eq!(part_name("Song", "webm", "audio|WEBM"), "Song.ogg");
         assert_eq!(part_name("Song", "m4a", swiftget_engine::ytdlp::MP3_KEY), "Song.mp3");

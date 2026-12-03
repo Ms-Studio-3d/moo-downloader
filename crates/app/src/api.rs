@@ -72,6 +72,9 @@ pub struct AddRequest {
     /// "Download a part": only from / to (seconds)
     #[serde(default)]
     pub clip: Option<ClipAsk>,
+    /// The user selected a video quality and requested immediate download.
+    #[serde(default)]
+    pub start_immediately: bool,
     /// a form's download: what the form sent (base64) and its kind
     #[serde(default)]
     pub post: Option<String>,
@@ -932,6 +935,9 @@ mod tests {
         assert_eq!((c.start, c.end, c.exact), (5.0, 9.5, true));
         let b: AddRequest = serde_json::from_str(r#"{"url":"https://x.test/v.mp4","clip":null}"#).unwrap();
         assert!(b.clip.is_none());
+        assert!(!b.start_immediately);
+        let direct: AddRequest = serde_json::from_str(r#"{"url":"https://x.test/v.mp4","startImmediately":true}"#).unwrap();
+        assert!(direct.start_immediately);
     }
 
     #[test]
