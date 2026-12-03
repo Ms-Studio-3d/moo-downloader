@@ -459,7 +459,7 @@ impl Default for Settings {
         Settings {
             version: SETTINGS_VERSION,
             download_dir,
-            category_folders: true,
+            category_folders: false,
             connections: 32,
             max_active: 0,
             speed_limit_kb: 0,
