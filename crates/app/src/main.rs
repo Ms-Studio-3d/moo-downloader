@@ -1292,7 +1292,7 @@ fn handle_api(ui: &Ui, event: api::ApiEvent) {
                 source_key: req.source_key,
             };
             let s = ui.ctx.mgr.settings();
-            if (req.start_immediately || !s.show_start_dialog) && ui.ctx.mgr.find_url(&req.url).is_none() {
+            if !req.start_immediately && !s.show_start_dialog && ui.ctx.mgr.find_url(&req.url).is_none() {
                 // straight to the list, without the "Download File Info" window
                 let id = ui.ctx.mgr.add(NewDownload {
                     url: req.url,
