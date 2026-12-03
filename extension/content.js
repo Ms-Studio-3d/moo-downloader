@@ -692,6 +692,10 @@
   function clicked(b) {
     const list = itemsOf(b);
     if (!list.length && !b.loading) return lookUp(b);
+    // A background lookup can have failed while the app was closed. A user
+    // click retries explicitly instead of leaving that error cached forever.
+    if (!b.loading && list.length && list.every((item) => item.disabled) &&
+        list.some((item) => /not running/i.test(item.sub || ""))) return lookUp(b);
     b.help = false;
     b.open = !b.open;
     renderOne(b);

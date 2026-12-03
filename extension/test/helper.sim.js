@@ -72,6 +72,11 @@ const run = (s, code) => vm.runInContext(code, s.ctx);
   // a download may open a closed program
   await run(s, `fetchWithTimeout(apiUrl(9614, "/add"), { method: "POST", body: "{}" }, 1000)`);
   assert.strictEqual(s.posted.find((x) => x.path === "/add").start, true);
+  // Automatic page inspection must not start the app; an explicit lookup may.
+  await run(s, `fetchWithTimeout(apiUrl(9614, "/resolve"), { method: "POST", body: "{}" }, 1000)`);
+  assert.strictEqual(s.posted.filter((x) => x.path === "/resolve").at(-1).start, false);
+  await run(s, `fetchWithTimeout(apiUrl(9614, "/resolve"), { method: "POST", body: "{}", startApp: true }, 1000)`);
+  assert.strictEqual(s.posted.filter((x) => x.path === "/resolve").at(-1).start, true);
 
   // 2. the helper can't reach the program: the port is tried as before
   s = load({ helper: () => ({ error: "down" }) });

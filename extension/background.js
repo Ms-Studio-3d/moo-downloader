@@ -693,7 +693,7 @@ function browserRequest(...urls) {
   return null;
 }
 
-async function sendToApp({ url, audioUrl, referrer, fileName, headers, sourcePage, sourceKey, alsoUrl, clip, store, form }) {
+async function sendToApp({ url, audioUrl, referrer, fileName, headers, sourcePage, sourceKey, alsoUrl, clip, store, form, startImmediately }) {
   const { port } = await getOpts();
   // the browser's own request for this file: its headers go along (the app
   // keeps its own Accept / Range); its cookie is the one the site really got
@@ -714,6 +714,7 @@ async function sendToApp({ url, audioUrl, referrer, fileName, headers, sourcePag
     userAgent: (sentUa && sentUa.value) || navigator.userAgent,
     fileName: fileName || null,
     clip: clip || null,
+    startImmediately: startImmediately === true,
     ...(form ? form : {}),
   };
   const r = await fetchWithTimeout(
@@ -1562,6 +1563,7 @@ async function downloadVideo(option, pageTitle, pageUrl, clip, store) {
     headers: option.headers,
     sourcePage: option.source || (isYoutube(pageUrl || "") ? pageUrl : undefined),
     sourceKey: option.key,
+    startImmediately: true,
     clip,
     store,
   });
@@ -1721,7 +1723,9 @@ async function resolveOneVideo(msg, tab) {
   let problem = "";
   if (page && /^https?:/i.test(page)) {
     try {
-      const r = await askApp(page, undefined, false, tab);
+      // This lookup is initiated by the user's click, so the native helper
+      // may start the application if it is closed.
+      const r = await askApp(page, undefined, true, tab);
       if (r.resolved && r.resolved.options.length) items.unshift(...optionItems(r.resolved, page));
       else problem = r.resolveError || "Can't get this video";
     } catch (e) {

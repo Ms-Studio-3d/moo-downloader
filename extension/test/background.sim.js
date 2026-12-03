@@ -101,6 +101,7 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
   assert.strictEqual(req.fileName, "Cool video.mp4");
   assert.strictEqual(req.sourcePage, "https://www.youtube.com/watch?v=AAAAAAAAAAA", "detected streams keep the video page for its thumbnail");
   assert.strictEqual(req.userAgent, "TestUA");
+  assert.strictEqual(req.startImmediately, true, "choosing a video quality starts it immediately");
   console.log("sent to app:", req.fileName, "| audio:", !!req.audioUrl);
 
   // Names never inherit quality/size labels, including audio and titles
