@@ -22,6 +22,8 @@ use tokio_util::sync::CancellationToken;
 pub enum Output {
     /// picture and sound (MP4)
     Video,
+    /// Video and audio in a WebM container.
+    Webm,
     /// MP3 at this many kb/s, with this title
     Mp3(u64, Option<String>),
     /// sound alone in an MP4 file (.m4a)
@@ -40,11 +42,12 @@ impl Output {
             "mp3" => Output::Mp3(crate::ytdlp::mp3_kbps(), None),
             "m4a" | "aac" => Output::M4a,
             "ogg" | "opus" => Output::Ogg,
+            "webm" => Output::Webm,
             _ => Output::Video,
         }
     }
     fn is_video(&self) -> bool {
-        *self == Output::Video
+        matches!(self, Output::Video | Output::Webm)
     }
 }
 
@@ -216,7 +219,11 @@ pub fn cut_args(inputs: &[String], from: f64, len: f64, exact_with: Option<(&str
             }
             None => a.extend(["-c", "copy", "-avoid_negative_ts", "make_zero"].map(String::from)),
         }
-        a.extend(["-movflags", "+faststart", "-f", "mp4"].map(String::from));
+        if *out == Output::Webm {
+            a.extend(["-f", "webm"].map(String::from));
+        } else {
+            a.extend(["-movflags", "+faststart", "-f", "mp4"].map(String::from));
+        }
     } else {
         let sound = if two { "1:a:0" } else { "0:a:0" };
         a.extend(["-vn".into(), "-map".into(), sound.into(), "-map_metadata".into(), "-1".into()]);
@@ -254,7 +261,10 @@ pub async fn cut(
     }
     let mut result = Done::AsAsked;
     let mut exact_with = None;
-    if exact && out.is_video() {
+    if exact && *out == Output::Webm {
+        // The bundled exact encoder produces H.264/AAC, which WebM cannot hold.
+        result = Done::QuickInstead;
+    } else if exact && out.is_video() {
         let pic = look(ffmpeg, &inputs[0]).await.ok().and_then(|(_, p)| p);
         match pic {
             Some(p) if readable(&p.codec) => exact_with = Some((h264_maker(ffmpeg), video_kbps(&p))),
@@ -293,6 +303,8 @@ mod tests {
         let q = cut_args(&ins, 10.0, 5.0, None, &Output::Video).join(" ");
         assert!(q.contains("-ss 10.000 -i v -ss 10.000 -i a -t 5.000"));
         assert!(q.contains("-map 0:v:0 -map 1:a:0? -c copy"));
+        let webm = cut_args(&ins, 10.0, 5.0, None, &Output::for_name("clip.webm", None)).join(" ");
+        assert!(webm.contains("-c copy") && webm.contains("-f webm"));
         let e = cut_args(&ins[..1], 10.0, 5.0, Some(("libopenh264", 4000)), &Output::Video).join(" ");
         assert!(e.contains("-c:v libopenh264 -b:v 4000k") && e.contains("-c:a aac"));
         let m = cut_args(&ins[..1], 1.0, 2.0, None, &Output::Mp3(192, Some("Song".into()))).join(" ");

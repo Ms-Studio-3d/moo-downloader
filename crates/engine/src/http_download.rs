@@ -833,19 +833,18 @@ impl Worker {
             }
             // the part must be the one asked for (and of the same file):
             // anything else is never written
-            if let Some((start, total)) = resp
+            let (start, total) = resp
                 .headers()
                 .get(reqwest::header::CONTENT_RANGE)
                 .and_then(|v| v.to_str().ok())
                 .and_then(parse_content_range)
-            {
-                if start != pos - back {
-                    return Err(NetDrop("the server sent another part of the file").into());
-                }
-                if let (Some(total), Some(known)) = (total, self.job.total_size) {
-                    if total != known {
-                        bail!("the link now gives another file: not the same file ({total} bytes instead of {known})");
-                    }
+                .ok_or_else(|| anyhow!("server returned a partial response without a valid Content-Range"))?;
+            if start != pos - back {
+                return Err(NetDrop("the server sent another part of the file").into());
+            }
+            if let (Some(total), Some(known)) = (total, self.job.total_size) {
+                if total != known {
+                    bail!("the link now gives another file: not the same file ({total} bytes instead of {known})");
                 }
             }
         } else if !status.is_success() {
@@ -953,8 +952,11 @@ impl Worker {
 fn parse_content_range(v: &str) -> Option<(u64, Option<u64>)> {
     let rest = v.trim().strip_prefix("bytes")?.trim_start();
     let (range, total) = rest.split_once('/')?;
-    let start = range.split_once('-')?.0.trim().parse().ok()?;
-    let total = total.trim().parse().ok();
+    let (start, end) = range.split_once('-')?;
+    let start: u64 = start.trim().parse().ok()?;
+    let end: u64 = end.trim().parse().ok()?;
+    let total = if total.trim() == "*" { None } else { Some(total.trim().parse::<u64>().ok()?) };
+    if end < start || total.is_some_and(|size| end >= size) { return None; }
     Some((start, total))
 }
 
@@ -996,5 +998,8 @@ mod tests {
         assert_eq!(parse_content_range(" bytes  5-9/10 "), Some((5, Some(10))));
         assert_eq!(parse_content_range("bytes */1000"), None);
         assert_eq!(parse_content_range("items 1-2/3"), None);
+        assert_eq!(parse_content_range("bytes 10-9/20"), None);
+        assert_eq!(parse_content_range("bytes 0-20/20"), None);
+        assert_eq!(parse_content_range("bytes 0-bad/20"), None);
     }
 }
